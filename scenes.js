@@ -20,13 +20,13 @@ const M = {
 };
 
 const SCENES = [
+  { id: 'weekday', title: '오늘 저녁', sub: '밥 · 국 · 반찬', meal: '19:00', soon: true, burners: 2, date: null, story: '지금 열어도 바로 쓰도록, 지금 시작해 10분쯤 여유 있게 끝나는 시각을 먹을 시각으로 잡았어요. 시간은 모두 예시값이니 내 레시피대로 고쳐 쓰세요.', menus: [
+    { name: '냄비밥', prep: 4, heat: 18, finish: 2, attended: false, src: {}, hint: {} },
+    { name: '된장국', prep: 5, heat: 12, finish: 1, attended: false, src: {}, hint: {} },
+    { name: '계란말이', prep: 4, heat: 8, finish: 2, attended: true, src: {}, hint: {} }] },
   { id: 'seol-eve', title: '설 연휴 저녁 6시', sub: '떡국 · 전 · 잡채', meal: '18:00', burners: 2, date: '2027-02-06', story: '설 연휴 첫날(2027-02-06 토). 떡국, 전, 잡채를 한 손으로 6시에 같이 내야 하는 저녁.', menus: [M.tteokguk(), M.jeon(), M.japchae()] },
   { id: 'seol-lunch', title: '설날 점심 12시 반', sub: '갈비찜 · 떡국 · 나물 둘', meal: '12:30', burners: 3, date: '2027-02-07', story: '설날(2027-02-07 일) 점심. 한 시간짜리 갈비찜을 중심으로 나머지를 같은 시각에 맞추는 상.', menus: [M.galbi(), M.tteokguk(), M.spinach(), M.kong()] },
-  { id: 'one-burner', title: '화구 하나뿐인 부엌', sub: '떡국 · 전', meal: '18:00', burners: 1, date: null, story: '인덕션·가스 화구가 하나뿐인 자취방. 둘 다 따뜻할 때 내려면 어떻게 해야 할까.', menus: [M.tteokguk(), M.jeon()] },
-  { id: 'weekday', title: '평일 저녁 7시', sub: '버섯밥 · 된장국 · 달걀찜', meal: '19:00', burners: 2, date: null, story: '평소 저녁. 시간은 모두 예시값이니 내 레시피대로 고쳐 쓰세요.', menus: [
-    { name: '버섯밥', prep: 4, heat: 18, finish: 2, attended: false, src: {}, hint: {} },
-    { name: '된장국', prep: 5, heat: 12, finish: 1, attended: false, src: {}, hint: {} },
-    { name: '달걀찜', prep: 3, heat: 10, finish: 1, attended: false, src: {}, hint: {} }] }
+  { id: 'one-burner', title: '화구 하나뿐인 부엌', sub: '떡국 · 전', meal: '18:00', burners: 1, date: null, story: '인덕션·가스 화구가 하나뿐인 자취방. 둘 다 따뜻할 때 내려면 어떻게 해야 할까.', menus: [M.tteokguk(), M.jeon()] }
 ];
 const api = { SOURCES, SEOL, SCENES };
 if (typeof module !== 'undefined') module.exports = api;

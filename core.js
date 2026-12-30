@@ -266,7 +266,45 @@ function stepsFromShare(d) {
   return st;
 }
 
-const api = { plan, validate, clock, parseClock, PHASES, cookInit, cookAdvance, cookStart, cookDone, cookFinished, cookReplan, cookLate, cookView, cookSpans, shareEncode, shareDecode, stepsFromShare, estEnd };
+/* ───────────── 빠른 입력: "김치찌개 25, 계란말이 10" ───────────── */
+const QUICK_DEFAULT = { prep: 5, finish: 2 };
+const LONG_MSG = '120분을 넘는 조리는 미리 해 두고, 당일에 데우거나 마무리하는 시간만 넣어 주세요.';
+// 이름만 보고 손이 계속 묶일 것 같은 조리를 짐작한다(틀릴 수 있어 화면에서 풀 수 있게 표시한다)
+function guessAttended(name) { return /(볶음|볶이|튀김|부침|계란말이|달걀말이|프라이)/.test(name) || /(전|구이|지짐)$/.test(name.trim()); }
+function parseQuick(text) {
+  const raw = String(text == null ? '' : text).replace(/[\u200b\ufeff\u00a0]/g, ' ');
+  const parts = raw.split(/[\n\r,，、;；]+/).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  if (!parts.length) throw Error('음식 이름과 분을 적어 주세요. 예: 김치찌개 25, 계란말이 10, 밥 40');
+  if (parts.length > 5) throw Error('메뉴는 5개까지예요. 지금 ' + parts.length + '개를 적었어요.');
+  const items = [];
+  for (const p of parts) {
+    let m, name, nums;
+    if ((m = /(?:^|\s|[:=])-\s*\d+(?:\.\d+)?\s*분?$/.exec(p))) throw Error('「' + p + '」: 0분 이하는 계산할 수 없어요. 1분 이상으로 써 주세요.');
+    if ((m = /^(.*?)\s*(\d+)\s*시간(?:\s*(\d+)\s*분?)?$/.exec(p))) { name = m[1]; nums = [Number(m[2]) * 60 + Number(m[3] || 0)]; }
+    else if ((m = /^(.*?)[\s:=]*(\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)*)\s*분?$/.exec(p))) { name = m[1]; nums = m[2].split('/').map((x) => Number(x.trim())); }
+    else throw Error('「' + p + '」: 분을 찾지 못했어요. 「김치찌개 25」처럼 이름 뒤에 분을 적어 주세요.');
+    name = name.replace(/[\s:=~\-·/]+$/, '').trim();
+    if (!name) throw Error('「' + p + '」: 음식 이름이 없어요.');
+    if (name.length > 30) throw Error('「' + name.slice(0, 12) + '…」: 이름은 30자까지예요.');
+    if (nums.length === 2 || nums.length > 3) throw Error('「' + p + '」: 숫자는 가열 분 하나, 또는 준비/가열/마무리 세 개로 적어 주세요.');
+    if (nums.some((n) => !Number.isInteger(n))) throw Error('「' + p + '」: 분은 정수로 적어 주세요.');
+    if (nums.some((n) => n < 1)) throw Error('「' + p + '」: 0분은 계산할 수 없어요. 1분 이상으로 써 주세요.');
+    if (nums.some((n) => n > 120)) throw Error('「' + p + '」: 한 단계는 120분까지예요. ' + LONG_MSG);
+    const it = nums.length === 3 ? { prep: nums[0], heat: nums[1], finish: nums[2] } : { prep: QUICK_DEFAULT.prep, heat: nums[0], finish: QUICK_DEFAULT.finish };
+    items.push({ name, ...it, attended: guessAttended(name), guess: guessAttended(name), given: nums.length === 3 ? 3 : 1 });
+  }
+  return items;
+}
+// 같은 이름이 있으면 구분되게 번호를 붙인다(대소문자·공백 무시)
+function uniqueNames(items) {
+  const seen = new Map(), total = new Map(), key = (n) => n.trim().toLowerCase().replace(/\s+/g, ' ');
+  for (const x of items) total.set(key(x.name), (total.get(key(x.name)) || 0) + 1);
+  return items.map((x) => { const k = key(x.name); if (total.get(k) < 2) return x; const n = (seen.get(k) || 0) + 1; seen.set(k, n); return { ...x, name: x.name.trim() + ' ' + n }; });
+}
+// 식사 시각(하루 안의 분)이 지금보다 이르고 6시간 안에 다시 오면 자정을 넘긴 다음날 식사로 본다
+function effMeal(mealMin, nowMin) { return mealMin < nowMin && mealMin + 1440 - nowMin <= 360 ? mealMin + 1440 : mealMin; }
+
+const api = { parseQuick, uniqueNames, effMeal, guessAttended, QUICK_DEFAULT, plan, validate, clock, parseClock, PHASES, cookInit, cookAdvance, cookStart, cookDone, cookFinished, cookReplan, cookLate, cookView, cookSpans, shareEncode, shareDecode, stepsFromShare, estEnd };
 if (typeof module !== 'undefined') module.exports = api;
 root.Kitchen = api;
 })(typeof window !== 'undefined' ? window : globalThis);

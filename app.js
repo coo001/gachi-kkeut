@@ -38,12 +38,16 @@ function fmtTimer(sec) {
 
 /* ───────────── 상태 ───────────── */
 const S = { sceneId: null, menus: [], burners: 2, meal: '18:00' };
+let quickBad = false, mealTouched = false, autoNote = false;
 let current = null;        // { items, res, meal }
 let uid = 0;
 
 function loadScene(id) {
+  quickBad = false; $('quick-err').textContent = '';
   const sc = SC.SCENES.find((x) => x.id === id) || SC.SCENES[0];
+  mealTouched = !sc.soon; autoNote = false;
   S.sceneId = sc.id; S.burners = sc.burners; S.meal = sc.meal;
+  if (sc.soon && !demoOn) { const sp = K.plan(sc.menus, sc.burners).span, t = Math.ceil((minsOfDay(new Date()) + sp + 10) / 5) * 5; S.meal = K.clock(((t % 1440) + 1440) % 1440).replace(/^\D+/, ''); }
   S.menus = sc.menus.map((m) => ({ name: m.name, prep: m.prep, heat: m.heat, finish: m.finish, attended: !!m.attended, src: { ...m.src }, hint: { ...m.hint }, mine: {} }));
   $('meal').value = S.meal;
   for (const r of document.querySelectorAll('input[name=burners]')) r.checked = Number(r.value) === S.burners;
@@ -77,23 +81,24 @@ function renderMenus() {
       times.append(h('label', {}, h('span', { class: 'lab' }, PH[k], ' ', h('em', { class: 'tag ' + cls }, txt)),
         h('input', { type: 'number', inputmode: 'numeric', min: 1, max: 120, step: 1, value: m[f], 'aria-label': `${m.name || '음식'} ${PH[k]} 시간(분)`, oninput: (e) => { m[f] = e.target.value === '' ? NaN : Number(e.target.value); m.mine[f] = true; touch(); const t = e.target.closest('label').querySelector('.tag'); t.className = 'tag mine'; t.textContent = '내 값'; } })));
     });
-    const att = h('label', { class: 'att' }, h('input', { type: 'checkbox', checked: m.attended, onchange: (e) => { m.attended = e.target.checked; touch(); recompute(); } }), h('span', {}, '가열하는 동안 손이 묶여요 ', h('small', {}, '(전 부치기·볶음)')));
+    const att = h('label', { class: 'att' }, h('input', { type: 'checkbox', checked: m.attended, onchange: (e) => { m.attended = e.target.checked; const p = e.target.closest('li').querySelector('.src'); if (p) p.textContent = p.textContent.replace(/ 이름을 보고[^]*$/, ''); m.guess = false; touch(); } }), h('span', {}, '가열하는 동안 손이 묶여요 ', h('small', {}, '(전 부치기·볶음)')));
     const refs = PHK.filter((f) => m.src[f] && !m.mine[f]).map((f) => `${PH[PHK.indexOf(f)]} ${m[f]}분은 공개 자료 ${SC.SOURCES[m.src[f]].n}번 값`);
-    const note = h('p', { class: 'src' }, refs.length ? refs.join(', ') + '. 나머지는 예시값이에요.' : '모든 시간이 예시값이에요. 내 레시피대로 고쳐 주세요.', m.hint && m.hint.heat && m.src.heat && !m.mine.heat ? ' ' + m.hint.heat + '.' : '');
+    const note = h('p', { class: 'src' }, refs.length ? refs.join(', ') + '. 나머지는 예시값이에요.' : '모든 시간이 예시값이에요. 내 레시피대로 고쳐 주세요.', (m.hint && m.hint.heat && m.src.heat && !m.mine.heat ? ' ' + m.hint.heat + '.' : '') + (m.guess && m.attended ? ' 이름을 보고 손이 계속 묶이는 가열로 짐작해 체크했어요. 아니면 풀어 주세요.' : ''));
     li.append(h('div', { class: 'menu-head' }, sw, name, del), times, att, note);
     ul.append(li);
   });
   $('add').disabled = S.menus.length >= 5;
 }
-function touch() { S.sceneId = null; renderScenes(); recompute(); }
+function touch() { quickBad = false; $('quick-err').textContent = ''; S.sceneId = null; renderScenes(); recompute(); }
 
 function readItems() {
   const items = S.menus.map((m) => ({ name: (m.name || '').trim(), prep: m.prep, heat: m.heat, finish: m.finish, attended: !!m.attended }));
   const burners = Number(document.querySelector('input[name=burners]:checked').value);
-  const mealMin = K.parseClock($('meal').value);
-  if (Number.isNaN(mealMin)) throw Error('먹을 시각을 입력해 주세요.');
+  const clockMin = K.parseClock($('meal').value);
+  if (Number.isNaN(clockMin)) { const e = Error('먹을 시각을 입력해 주세요.'); e.where = 'meal'; throw e; }
   K.validate(items, burners);
-  return { items, burners, mealMin };
+  const named = K.uniqueNames(items), renamed = named.some((x, i) => x.name !== items[i].name);
+  return { items: named, renamed, burners, mealMin: demoOn ? clockMin : K.effMeal(clockMin, minsOfDay(new Date())), clockMin };
 }
 
 const PK = 'gachikkeut.plan.v1';
@@ -108,22 +113,45 @@ function restorePlan() {
     const m = r.S.menus.map((x) => ({ name: String(x.name).slice(0, 12), prep: x.prep, heat: x.heat, finish: x.finish, attended: !!x.attended, src: x.src || {}, hint: x.hint || {}, mine: x.mine || {} }));
     K.validate(m.map(({ name, prep, heat, finish, attended }) => ({ name, prep, heat, finish, attended })), r.S.burners);
     if (!/^\d\d:\d\d$/.test(r.S.meal)) return false;
+    mealTouched = true; autoNote = false;
     S.sceneId = r.S.sceneId && SC.SCENES.some((x) => x.id === r.S.sceneId) ? r.S.sceneId : null; S.burners = r.S.burners; S.meal = r.S.meal; S.menus = m;
     $('meal').value = S.meal; for (const q of document.querySelectorAll('input[name=burners]')) q.checked = Number(q.value) === S.burners;
     renderScenes(); renderMenus(); recompute(); return true;
   } catch (e) { return false; }
 }
+function setStale(msg) {
+  current = null;
+  $('btn-cook').disabled = true; $('btn-share').disabled = true; $('share-box').hidden = true;
+  $('h1').replaceChildren('시간표를 아직', h('br'), h('span', {}, '짜지 못했어요.'));
+  $('facts').replaceChildren(); $('when').textContent = '';
+  $('drawing').replaceChildren(h('p', { class: 'empty' }, msg)); $('steps').replaceChildren(); $('status').textContent = '';
+  document.title = '같이끝 · 손 하나로 한 상을 같이 끝내는 조리 시간표';
+}
 function recompute() {
   let r;
+  if (quickBad) { setStale('위 입력을 고치면 시간표가 나와요.'); return; }
   try { r = readItems(); } catch (e) {
-    $('error').textContent = e.message; $('drawing').classList.add('stale'); $('status').textContent = '값을 확인해 주세요';
-    $('btn-cook').disabled = true; $('btn-share').disabled = true; return;
+    if (e.where === 'meal') { $('quick-err').textContent = e.message; $('error').textContent = ''; } else { $('error').textContent = e.message; $('quick-err').textContent = ''; }
+    setStale('값을 고치면 시간표가 나와요.'); return;
   }
-  $('error').textContent = ''; $('drawing').classList.remove('stale'); $('btn-cook').disabled = false; $('btn-share').disabled = false;
+  $('error').textContent = ''; $('quick-err').textContent = ''; $('btn-cook').disabled = false; $('btn-share').disabled = false;
   S.meal = $('meal').value; S.burners = r.burners;
   const res = K.plan(r.items, r.burners);
   current = { ...r, res };
-  renderHero(); renderBoard(); savePlan();
+  renderHero(); renderBoard(); renderWhen(); savePlan();
+}
+function renderWhen() {
+  const { res, mealMin, clockMin, renamed } = current, nowM = wallNow(), startM = mealMin - res.span, out = [];
+  if (autoNote && !mealTouched) out.push('먹을 시각은 지금 시작해 10분쯤 여유 있게 끝나는 시각으로 잡았어요. 바꾸려면 「먹을 시각」을 고치세요.');
+  if (renamed) out.push('같은 이름이 있어 뒤에 번호를 붙였어요.');
+  if (mealMin !== clockMin) out.push(`먹을 시각 ${clockTxt(clockMin)}은 지금(${clockTxt(nowM)})보다 이르지만 6시간 안이라 자정을 넘긴 다음날 식사로 봤어요.`);
+  if (!demoOn && startM < nowM - 1e-9) {
+    const nowE = clockTxt(Math.ceil(nowM + res.span));
+    out.push(mealMin < nowM ? `먹을 시각 ${clockTxt(mealMin)}은 이미 지났어요(지금 ${clockTxt(nowM)}). 「요리 시작」에서 지금 바로 시작하면 식사는 ${nowE}이에요.`
+      : `첫 손질 시각 ${clockTxt(startM)}이 이미 지났어요(지금 ${clockTxt(nowM)}). 「요리 시작」에서 지금 바로 시작하면 식사는 ${nowE}이에요.`);
+  }
+  if (res.span > 720) out.push('걸리는 시간이 12시간이 넘어요. 입력한 분이 맞는지 확인해 주세요.');
+  $('when').textContent = out.join(' ');
 }
 function renderHero() {
   const { items, burners, mealMin, res } = current;
@@ -260,9 +288,15 @@ function planShare() {
 
 /* ───────────── 요리 중 ───────────── */
 const CK = 'gachikkeut.cook.v1';
-const demoSpeed = Math.max(1, Math.min(600, Number(new URLSearchParams(location.search).get('demo')) || 1));
+const demoParam = Number(new URLSearchParams(location.search).get('demo'));
+const demoOn = demoParam > 1;
+let demoSpeed = demoOn ? Math.min(600, demoParam) : 1;
+// 시연 모드(?demo=N): 요리 화면의 시계가 계획의 첫 손질 시각에서 N배속으로 간다. 화면에 배속을 표시한다.
+function wallNow() { return demoOn && current ? current.mealMin - current.res.span : minsOfDay(new Date()); }
 let C = null, timerId = null, wakeLock = null, lastAlertKey = '', nowAction = null, lastCardKey = '';
 
+if (demoOn) window.__demo = { speed(n) { if (C && C.clock) { C.clock = { realStart: Date.now(), baseMin: nowMin(), speed: n }; } demoSpeed = n; if (C && C.st) tick(true); return demoSpeed; } };
+if (demoOn) window.addEventListener('message', (e) => { if (e.data && typeof e.data.demoSpeed === 'number' && e.data.demoSpeed >= 0 && e.data.demoSpeed <= 600) window.__demo.speed(e.data.demoSpeed); });
 function nowMin() { return C.clock.baseMin + ((Date.now() - C.clock.realStart) / 60000) * C.clock.speed; }
 function saveCook() { try { localStorage.setItem(CK, JSON.stringify({ C, savedAt: Date.now() })); } catch (e) { /* 저장 불가는 무시 */ } }
 function dropCook() { try { localStorage.removeItem(CK); } catch (e) { /* 무시 */ } }
@@ -277,20 +311,20 @@ function showView(name) {
 
 function openCookStart() {
   if (!current) return;
-  const { res, mealMin, items, burners } = current, nowM = minsOfDay(new Date());
+  const { res, mealMin, items, burners } = current, nowM = wallNow();
   C = { items, burners, meal: mealMin, sceneId: S.sceneId, hints: S.menus.map((m) => m.hint || {}), st: null, clock: null, log: [] };
   showView('cook');
   $('cook-start').hidden = false; $('cook-run').hidden = true; $('cook-done').hidden = true; $('cook-bar').hidden = true;
   $('cook-clock').textContent = clockTxt(nowM); $('cook-meal').textContent = '식사 ' + clockTxt(mealMin);
   const nowE = Math.ceil(nowM + res.span), fixedOk = mealMin - res.span >= nowM;
-  $('cook-start-info').textContent = `지금은 ${clockTxt(nowM)}. 전체 ${res.span}분 걸려요.` + (demoSpeed > 1 ? ` (시연 배속 ×${demoSpeed})` : '');
+  $('cook-start-info').textContent = `지금은 ${clockTxt(nowM)}. 전체 ${res.span}분 걸려요.` + (demoOn ? ` (시연 시계 ×${demoSpeed})` : '');
   $('start-now').textContent = `지금 바로 시작 · 식사 ${clockTxt(nowE)}`;
   const fx = $('start-fixed'); fx.disabled = !fixedOk;
   fx.textContent = fixedOk ? `${clockTxt(mealMin)} 식사에 맞추기 · 첫 손질 ${clockTxt(mealMin - res.span)}` : `${clockTxt(mealMin)} 식사에 맞추기엔 이미 늦었어요`;
   $('start-now').focus();
 }
 function beginCook(mode) {
-  const { res } = current, base = minsOfDay(new Date());
+  const { res } = current, base = wallNow();
   C.clock = { realStart: Date.now(), baseMin: base, speed: demoSpeed };
   const E = mode === 'now' ? Math.ceil(base + res.span) : C.meal;
   C.st = K.cookInit(res, E, C.burners);
@@ -300,7 +334,7 @@ function enterCookRun() {
   showView('cook');
   $('cook-start').hidden = true; $('cook-done').hidden = true; $('cook-run').hidden = false; $('cook-bar').hidden = false;
   $('cook-msg').textContent = ''; lastAlertKey = ''; lastCardKey = '';
-  requestWake(); clearInterval(timerId); timerId = setInterval(tick, 1000); tick(true);
+  requestWake(); clearInterval(timerId); timerId = setInterval(tick, demoOn ? 100 : 1000); tick(true);
   $('now-btn').focus();
 }
 function exitCook() {
@@ -328,7 +362,7 @@ function tick(force) {
   if (mnow !== C.lastRe && st.steps.some((x) => x.status === 'running' && x.s + x.dur + (x.extra || 0) < now - 1e-9)) { C.lastRe = mnow; K.cookReplan(st, now); }
   if (K.cookFinished(st)) { finishCook(now); return; }
   const v = K.cookView(st, now);
-  $('cook-clock').textContent = clockTxt(now) + (demoSpeed > 1 ? ` · 시연 ×${demoSpeed}` : '');
+  $('cook-clock').textContent = clockTxt(now) + (demoOn ? (demoSpeed > 0 ? ` · 시연 ×${demoSpeed}` : ' · 시연 시계 멈춤') : '');
   const delay = Math.round(st.E - st.target);
   $('cook-meal').textContent = '식사 ' + clockTxt(st.E) + (delay > 0 ? ` (${delay}분 밀림)` : '');
   renderAlerts(v, now);
@@ -347,7 +381,9 @@ function renderAlerts(v, now) {
     return;
   }
   const hadFocus = document.activeElement && document.activeElement.closest && document.activeElement.closest('#cook-alerts');
+  const prevKeys = lastAlertKey ? lastAlertKey.split(',') : [], fresh = v.burnerAlerts.find((a) => !prevKeys.includes(a.kind + a.step.id));
   lastAlertKey = key; const box = $('cook-alerts'); box.replaceChildren();
+  if (fresh) beep(fresh.kind);
   for (const a of v.burnerAlerts) {
     const x = a.step, pal = PAL[x.menu % 5];
     const on = a.kind === 'on';
@@ -458,7 +494,7 @@ function showShared(code) {
 }
 const loc2 = (x) => (x.phase === 1 ? `화구 ${x.burner + 1}` : '손');
 function useShared() {
-  const d = sharedData; history.replaceState(null, '', baseUrl());
+  const d = sharedData; mealTouched = true; autoNote = false; history.replaceState(null, '', baseUrl());
   if (d) {
     S.sceneId = d.scene && SC.SCENES.some((x) => x.id === d.scene) ? d.scene : null; S.burners = d.burners; S.meal = clockTxt(d.meal);
     const base = SC.SCENES.find((x) => x.id === S.sceneId);
@@ -500,12 +536,66 @@ function route() {
   if (C && C.st && timerId) return;
   showView('plan'); document.title = '같이끝 · 손 하나로 한 상을 같이 끝내는 조리 시간표';
 }
+
+/* ───────────── 빠른 입력 ───────────── */
+const wide = () => window.matchMedia('(min-width: 980px)').matches;
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 먹을 시각을 아직 직접 고치지 않았으면, 지금 시작해 10분쯤 여유 있게 끝나는 시각으로 맞춘다
+function autoMeal() {
+  autoNote = false; if (mealTouched || demoOn) return;
+  try {
+    const burners = Number(document.querySelector('input[name=burners]:checked').value);
+    const items = K.uniqueNames(S.menus.map((m) => ({ name: (m.name || '').trim(), prep: m.prep, heat: m.heat, finish: m.finish, attended: !!m.attended })));
+    K.validate(items, burners);
+    const t = Math.ceil((minsOfDay(new Date()) + K.plan(items, burners).span + 10) / 5) * 5;
+    $('meal').value = K.clock(((t % 1440) + 1440) % 1440).replace(/^\D+/, ''); autoNote = true;
+  } catch (e) { /* 값이 올바르지 않으면 그대로 둔다 */ }
+}
+function applyQuick() {
+  let items;
+  try { items = K.parseQuick($('quick-in').value); } catch (err) {
+    quickBad = true; $('quick-err').textContent = err.message; $('quick-in').setAttribute('aria-invalid', 'true'); recompute(); return;
+  }
+  quickBad = false; $('quick-err').textContent = ''; $('quick-in').removeAttribute('aria-invalid');
+  S.sceneId = null;
+  S.menus = items.map((x) => ({ name: x.name, prep: x.prep, heat: x.heat, finish: x.finish, attended: x.attended, guess: x.guess, src: {}, hint: {}, mine: x.given === 3 ? { prep: true, heat: true, finish: true } : { heat: true } }));
+  autoMeal(); renderScenes(); renderMenus(); recompute();
+  if (current && !wide()) document.querySelector('.board').scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
+}
+
+/* ───────────── 소리 알림(기본 꺼짐, 켜야 울림) ───────────── */
+let audioCtx = null, soundOn = false;
+function beep(kind) {
+  if (!soundOn || !audioCtx) return;
+  try {
+    const t0 = audioCtx.currentTime, freqs = kind === 'off' ? [988, 988, 988] : [660, 880];
+    freqs.forEach((hz, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = t0 + i * 0.24;
+      o.type = 'sine'; o.frequency.value = hz; o.connect(g); g.connect(audioCtx.destination);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      o.start(t); o.stop(t + 0.2);
+    });
+  } catch (e) { /* 소리 실패는 화면 알림이 대신한다 */ }
+}
+function toggleSound() {
+  const b = $('btn-sound');
+  if (soundOn) { soundOn = false; b.setAttribute('aria-pressed', 'false'); b.textContent = '소리 알림 꺼짐'; return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) { $('cook-msg').textContent = '이 브라우저는 소리 알림을 지원하지 않아요. 화면 알림은 그대로예요.'; return; }
+  try { audioCtx = audioCtx || new AC(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) { $('cook-msg').textContent = '소리를 켜지 못했어요. 화면 알림은 그대로예요.'; return; }
+  soundOn = true; b.setAttribute('aria-pressed', 'true'); b.textContent = '소리 알림 켜짐';
+  beep('on'); $('cook-msg').textContent = '소리 알림을 켰어요. 방금 짧게 울렸어요. 안 들리면 휴대폰 무음 스위치와 볼륨을 확인해 주세요.';
+}
 function init() {
   renderSources(); renderSeol();
-  $('meal').addEventListener('input', () => { S.sceneId = null; renderScenes(); recompute(); });
-  for (const r of document.querySelectorAll('input[name=burners]')) r.addEventListener('change', () => { S.sceneId = null; renderScenes(); recompute(); });
+  $('meal').addEventListener('input', () => { mealTouched = true; S.sceneId = null; renderScenes(); recompute(); });
+  for (const r of document.querySelectorAll('input[name=burners]')) r.addEventListener('change', () => { S.sceneId = null; autoMeal(); renderScenes(); recompute(); });
   $('add').onclick = () => { if (S.menus.length < 5) { S.menus.push({ name: '새 음식', prep: 5, heat: 10, finish: 2, attended: false, src: {}, hint: {}, mine: {} }); touch(); renderMenus(); recompute(); const ins = $('menus').querySelectorAll('.name'); ins[ins.length - 1].focus(); ins[ins.length - 1].select(); } };
-  $('reset').onclick = () => loadScene('seol-eve');
+  $('quick').addEventListener('submit', (e) => { e.preventDefault(); applyQuick(); });
+  $('quick-in').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); applyQuick(); } });
+  $('quick-example').onclick = () => { $('quick-in').value = '김치찌개 25, 계란말이 10, 밥 40'; applyQuick(); };
+  $('btn-sound').onclick = toggleSound;
+  $('reset').onclick = () => loadScene('weekday');
   $('btn-cook').onclick = openCookStart; $('btn-share').onclick = planShare; $('btn-save').onclick = saveTxt; $('btn-print').onclick = () => window.print();
   $('share-copy').onclick = async () => { const i = $('share-url'); try { await navigator.clipboard.writeText(i.value); $('share-msg').textContent = '링크를 복사했어요.'; } catch (e) { i.focus(); i.select(); $('share-msg').textContent = '링크를 선택했어요. 복사해 주세요.'; } };
   $('cook-exit').onclick = () => { if (C && C.st && !K.cookFinished(C.st)) { clearInterval(timerId); timerId = null; releaseWake(); saveCook(); } exitCook(); };
@@ -515,7 +605,7 @@ function init() {
   $('shared-use').onclick = () => (sharedData ? useShared() : (history.replaceState(null, '', baseUrl()), route()));
   document.querySelector('.cook-board summary').addEventListener('click', () => setTimeout(() => tick(true), 0));
   window.addEventListener('hashchange', route);
-  applyingSaved = true; loadScene('seol-eve'); applyingSaved = false;
+  applyingSaved = true; loadScene('weekday'); applyingSaved = false;
   const restored = restorePlan();
   if (restored && S.menus.some((m) => Object.keys(m.mine).length)) $('scene-story').textContent = '지난번에 고친 값을 이 브라우저에서 불러왔어요. 처음 값으로 되돌리려면 아래 「처음 상차림으로」를 누르세요.';
   renderResume(); route();

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>같이끝 · 손 하나로 한 상을 같이 끝내는 조리 시간표</title>
-<meta name="description" content="손 하나, 화구 둘. 떡국·전·잡채를 같은 시각에 내려면 언제 무엇을 시작할까요? 식사 시각에서 거꾸로 계산하고, 요리 중에는 지금 할 일 하나만 크게 보여 줍니다. 늦으면 '5분 늦음'으로 다시 계산. 가입·서버 없음.">
+<meta name="description" content="김치찌개 25분, 계란말이 10분, 밥 40분처럼 이름과 분만 넣으면, 손 하나와 화구 수에 맞춰 같은 시각에 끝나는 시작 순서를 거꾸로 계산합니다. 요리 중 화면과 '5분 늦음' 다시 계산, 링크 공유. 가입·서버 없음.">
 <meta name="theme-color" content="#2A2420">
 <link rel="canonical" href="https://coo001.github.io/gachi-kkeut/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -12,7 +12,7 @@
 <meta property="og:site_name" content="같이끝">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:title" content="같이끝 · 손 하나로 한 상을 같이 끝내는 조리 시간표">
-<meta property="og:description" content="떡국·전·잡채를 6시에 같이 내려면 몇 시에 무엇부터? 손 하나와 화구 수를 지켜 거꾸로 계산합니다. 요리 중 화면, 5분 늦음 재계산, 링크 공유까지.">
+<meta property="og:description" content="내 메뉴 몇 가지를 같은 시각에 내려면 몇 시에 무엇부터? 손 하나와 화구 수를 지켜 거꾸로 계산합니다. 요리 중 화면, 5분 늦음 재계산, 링크 공유까지.">
 <meta property="og:url" content="https://coo001.github.io/gachi-kkeut/">
 <meta property="og:image" content="https://coo001.github.io/gachi-kkeut/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -41,11 +41,27 @@
 <div id="view-plan">
   <div class="plan-grid">
     <section class="hero" aria-labelledby="h1">
-        <p class="kicker">설 음식 · 한 손 · 한 시각</p>
-        <h1 id="h1">손은 하나, 화구는 둘.<br><span>세 가지를 18:00에 같이.</span></h1>
-        <p class="lede">먹을 시각에서 거꾸로 계산해 <b>언제 무엇을 시작할지</b> 알려 줘요. 요리 중엔 지금 할 일 하나만 크게, 늦으면 <b>5분 늦음</b>으로 다시 짭니다.</p>
+        <p class="kicker">한 손 · 한 시각 · 여러 음식</p>
+        <h1 id="h1">손은 하나, 화구는 둘.<br><span>세 가지를 19:00에 같이.</span></h1>
+        <p class="lede">먹을 시각에서 거꾸로 계산해 <b>언제 무엇을 시작할지</b> 알려 줘요.</p>
+        <form id="quick" class="quick" aria-labelledby="quick-title" novalidate>
+          <h2 id="quick-title" class="label">내 메뉴로 짜기</h2>
+          <label class="field" for="quick-in"><span>음식 이름과 분 <small>(1~5개, 쉼표나 줄바꿈으로 나눠요)</small></span></label>
+          <textarea id="quick-in" rows="2" maxlength="400" placeholder="김치찌개 25, 계란말이 10, 밥 40" spellcheck="false" autocomplete="off" autocapitalize="none" aria-describedby="quick-help quick-err"></textarea>
+          <div class="setup">
+            <label class="field"><span>먹을 시각</span><input id="meal" type="time" value="19:00" required></label>
+            <fieldset class="field burners"><legend>쓸 수 있는 화구</legend>
+              <label class="pill"><input type="radio" name="burners" value="1"><span>1개</span></label>
+              <label class="pill"><input type="radio" name="burners" value="2" checked><span>2개</span></label>
+              <label class="pill"><input type="radio" name="burners" value="3"><span>3개</span></label>
+            </fieldset>
+          </div>
+          <p id="quick-err" class="error" role="alert"></p>
+          <button id="quick-go" class="btn primary wide" type="submit">시간표 짜기</button>
+          <p id="quick-help" class="hint">숫자는 불에 올리는 분이에요. 준비 5분·마무리 2분은 예시값으로 넣고, 아래 「음식별 시간 고치기」에서 바꿔요. <button type="button" id="quick-example" class="linkbtn">예시 넣어 보기</button></p>
+        </form>
         <div class="menuboard" role="group" aria-labelledby="scenes-title">
-          <h2 id="scenes-title" class="label">오늘의 상차림</h2>
+          <h2 id="scenes-title" class="label">또는 예시 상차림</h2>
           <ul id="scenes" class="scenes"></ul>
           <p id="scene-story" class="story"></p>
         </div>
@@ -57,6 +73,7 @@
           <span id="status" class="status" role="status"></span>
         </div>
         <dl id="facts" class="facts"></dl>
+        <p id="when" class="when" role="status"></p>
         <div id="drawing" class="drawing"></div>
         <div class="actions">
           <button id="btn-cook" class="btn primary" type="button">요리 시작</button>
@@ -77,15 +94,7 @@
       </section>
 
       <section class="edit" aria-labelledby="edit-title">
-        <h2 id="edit-title" class="label">내 부엌에 맞게 고치기</h2>
-        <div class="setup">
-          <label class="field"><span>먹을 시각</span><input id="meal" type="time" value="18:00" required></label>
-          <fieldset class="field burners"><legend>쓸 수 있는 화구</legend>
-            <label class="pill"><input type="radio" name="burners" value="1"><span>1개</span></label>
-            <label class="pill"><input type="radio" name="burners" value="2" checked><span>2개</span></label>
-            <label class="pill"><input type="radio" name="burners" value="3"><span>3개</span></label>
-          </fieldset>
-        </div>
+        <h2 id="edit-title" class="label">음식별 시간 고치기</h2>
         <ul id="menus" class="menus"></ul>
         <p id="error" class="error" role="alert"></p>
         <div class="row-actions">
@@ -114,6 +123,7 @@
 <div id="view-cook" class="cook" hidden>
   <header class="cook-top">
     <button id="cook-exit" class="btn ghost small" type="button">시간표로</button>
+    <button id="btn-sound" class="btn ghost small" type="button" aria-pressed="false">소리 알림 꺼짐</button>
     <div class="cook-times"><span class="cook-clock" id="cook-clock">--:--</span><span class="cook-meal" id="cook-meal"></span></div>
   </header>
 
