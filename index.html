@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>같이끝 · 손 하나로 한 상을 같이 끝내는 조리 시간표</title>
+<meta name="description" content="손 하나, 화구 둘. 떡국·전·잡채를 같은 시각에 내려면 언제 무엇을 시작할까요? 식사 시각에서 거꾸로 계산하고, 요리 중에는 지금 할 일 하나만 크게 보여 줍니다. 늦으면 '5분 늦음'으로 다시 계산. 가입·서버 없음.">
+<meta name="theme-color" content="#2A2420">
+<link rel="canonical" href="https://coo001.github.io/gachi-kkeut/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="같이끝">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="같이끝 · 손 하나로 한 상을 같이 끝내는 조리 시간표">
+<meta property="og:description" content="떡국·전·잡채를 6시에 같이 내려면 몇 시에 무엇부터? 손 하나와 화구 수를 지켜 거꾸로 계산합니다. 요리 중 화면, 5분 늦음 재계산, 링크 공유까지.">
+<meta property="og:url" content="https://coo001.github.io/gachi-kkeut/">
+<meta property="og:image" content="https://coo001.github.io/gachi-kkeut/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="같이끝 부엌 시간표: 손과 화구 두 줄에 떡국·전·잡채 순서가 놓이고 아래 상으로 모이는 그림">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="같이끝 · 손 하나로 한 상을 같이 끝내는 조리 시간표">
+<meta name="twitter:description" content="식사 시각에서 거꾸로 계산하는 부엌 시간표. 가입·서버 없음.">
+<meta name="twitter:image" content="https://coo001.github.io/gachi-kkeut/og.jpg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="top" id="top">
+  <a class="brand" href="./" aria-label="같이끝 처음으로">
+    <svg class="brand-mark" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" focusable="false"><circle cx="11" cy="16" r="8.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="11" cy="16" r="3" fill="currentColor"/><circle cx="23" cy="16" r="8.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="23" cy="16" r="3" fill="currentColor"/></svg>
+    <span>같이끝</span>
+  </a>
+  <span class="seol" id="seol-chip"></span>
+</header>
+
+<main id="main">
+<noscript><p class="noscript">같이끝은 자바스크립트로 계산합니다. 설정에서 켜 주세요. 계산은 이 기기 안에서만 이루어지고 서버로 보내지 않습니다.</p></noscript>
+
+<!-- ───── 1. 계획 화면 ───── -->
+<div id="view-plan">
+  <div class="plan-grid">
+    <section class="hero" aria-labelledby="h1">
+        <p class="kicker">설 음식 · 한 손 · 한 시각</p>
+        <h1 id="h1">손은 하나, 화구는 둘.<br><span>세 가지를 18:00에 같이.</span></h1>
+        <p class="lede">먹을 시각에서 거꾸로 계산해 <b>언제 무엇을 시작할지</b> 알려 줘요. 요리 중엔 지금 할 일 하나만 크게, 늦으면 <b>5분 늦음</b>으로 다시 짭니다.</p>
+        <div class="menuboard" role="group" aria-labelledby="scenes-title">
+          <h2 id="scenes-title" class="label">오늘의 상차림</h2>
+          <ul id="scenes" class="scenes"></ul>
+          <p id="scene-story" class="story"></p>
+        </div>
+      </section>
+
+      <section class="board" aria-labelledby="board-title">
+        <div class="board-head">
+          <h2 id="board-title" class="label">부엌 시간표</h2>
+          <span id="status" class="status" role="status"></span>
+        </div>
+        <dl id="facts" class="facts"></dl>
+        <div id="drawing" class="drawing"></div>
+        <div class="actions">
+          <button id="btn-cook" class="btn primary" type="button">요리 시작</button>
+          <button id="btn-share" class="btn" type="button">가족에게 보내기</button>
+        </div>
+        <div id="share-box" class="sharebox" hidden>
+          <label for="share-url">공유 링크 <span>(서버 없이 주소 안에 일정이 들어 있어요)</span></label>
+          <div class="sharerow"><input id="share-url" type="text" readonly><button id="share-copy" class="btn small" type="button">복사</button></div>
+        </div>
+        <p id="share-msg" class="msg" role="status"></p>
+        <div id="resume" class="resume" hidden>
+          <p>요리 중이던 일정이 이 기기에 남아 있어요.</p>
+          <div class="row-actions"><button id="resume-go" class="btn small primary" type="button">이어서 하기</button><button id="resume-drop" class="btn small" type="button">지우기</button></div>
+        </div>
+        <h3 class="label sub">시각순으로 따라가기</h3>
+        <ol id="steps" class="steps"></ol>
+        <div class="row-actions"><button id="btn-save" class="btn text" type="button">목록 저장 (.txt)</button><button id="btn-print" class="btn text" type="button">인쇄</button></div>
+      </section>
+
+      <section class="edit" aria-labelledby="edit-title">
+        <h2 id="edit-title" class="label">내 부엌에 맞게 고치기</h2>
+        <div class="setup">
+          <label class="field"><span>먹을 시각</span><input id="meal" type="time" value="18:00" required></label>
+          <fieldset class="field burners"><legend>쓸 수 있는 화구</legend>
+            <label class="pill"><input type="radio" name="burners" value="1"><span>1개</span></label>
+            <label class="pill"><input type="radio" name="burners" value="2" checked><span>2개</span></label>
+            <label class="pill"><input type="radio" name="burners" value="3"><span>3개</span></label>
+          </fieldset>
+        </div>
+        <ul id="menus" class="menus"></ul>
+        <p id="error" class="error" role="alert"></p>
+        <div class="row-actions">
+          <button id="add" class="btn ghost" type="button">+ 음식 더하기 <small>최대 5개</small></button>
+          <button id="reset" class="btn text" type="button">처음 상차림으로</button>
+        </div>
+        <p class="hint">시간 단위는 분입니다. <b>준비</b>와 <b>마무리</b>는 손을 쓰고, <b>가열</b>은 화구를 씁니다. 가열 중에는 다른 일을 할 수 있다고 계산하되, 전 부치기·볶음처럼 손이 묶이는 가열은 체크해 주세요.</p>
+      </section>
+  </div>
+
+  <section class="notes" aria-labelledby="notes-title">
+    <h2 id="notes-title" class="label">숫자는 어디서 왔나</h2>
+    <p>조리 시간은 <b>공개 자료에 분 단위로 적힌 값</b>만 출처를 달았고, 나머지는 모두 <b>예시값</b>입니다. 예시값은 내 손과 레시피에 맞게 고쳐 쓰라고 만든 값이지 권장 시간이 아닙니다.</p>
+    <ol id="sources" class="sources"></ol>
+    <h3 class="label sub">이 도구가 하지 않는 것</h3>
+    <ul class="limits">
+      <li>익힘·식품 안전을 판정하지 않습니다. 가열이 일찍 끝나는 음식은 먹기까지 몇 분 기다리는지 그대로 보여 줍니다.</li>
+      <li>손이 묶이는 가열은 체크한 메뉴만 반영합니다. 오븐·전자레인지·불 조절은 계산하지 않습니다.</li>
+      <li>순서를 비교해 고르는 방식이라 모든 경우의 최적해는 보장하지 않습니다.</li>
+      <li>실제 사용자 후기나 사용 통계는 아직 없습니다.</li>
+    </ul>
+  </section>
+</div>
+
+<!-- ───── 2. 요리 화면 ───── -->
+<div id="view-cook" class="cook" hidden>
+  <header class="cook-top">
+    <button id="cook-exit" class="btn ghost small" type="button">시간표로</button>
+    <div class="cook-times"><span class="cook-clock" id="cook-clock">--:--</span><span class="cook-meal" id="cook-meal"></span></div>
+  </header>
+
+  <div id="cook-start" class="cook-start" hidden>
+    <h2>어떻게 시작할까요?</h2>
+    <p id="cook-start-info"></p>
+    <button id="start-now" class="giant primary" type="button"></button>
+    <button id="start-fixed" class="giant" type="button"></button>
+  </div>
+
+  <div id="cook-run" hidden>
+    <div id="cook-alerts" class="alerts" aria-live="assertive"></div>
+    <section class="now" aria-live="polite" aria-labelledby="now-eyebrow">
+      <p id="now-eyebrow" class="eyebrow">지금 할 일</p>
+      <h2 id="now-title">-</h2>
+      <p id="now-sub" class="now-sub"></p>
+      <p id="now-timer" class="bigtimer" aria-live="off">--:--</p>
+      <button id="now-btn" class="giant primary" type="button">끝냈어요</button>
+    </section>
+    <section class="next" aria-labelledby="next-eyebrow">
+      <p id="next-eyebrow" class="eyebrow">다음</p>
+      <p id="next-line">-</p>
+    </section>
+    <section class="stove-wrap" aria-label="화구 상황"><div id="stove"></div></section>
+    <p id="cook-msg" class="cook-msg" role="status"></p>
+    <details class="cook-board"><summary>전체 시간표 보기</summary><div id="cook-drawing" class="drawing"></div></details>
+  </div>
+
+  <div id="cook-done" class="cook-done" hidden>
+    <h2>한 상 완성</h2>
+    <p id="done-info"></p>
+    <button id="done-back" class="giant primary" type="button">시간표로 돌아가기</button>
+  </div>
+
+  <footer class="cook-bar" id="cook-bar">
+    <button id="btn-late" class="giant late" type="button">5분 늦음</button>
+    <button id="btn-cook-share" class="btn small" type="button">지금 상태 보내기</button>
+    <p id="wake" class="wake" role="status"></p>
+  </footer>
+</div>
+
+<!-- ───── 3. 공유받은 화면 ───── -->
+<div id="view-shared" hidden>
+  <section class="shared" aria-labelledby="shared-title">
+    <p class="kicker">가족이 보낸 일정</p>
+    <h1 id="shared-title">-</h1>
+    <p id="shared-status" class="shared-status" role="status"></p>
+    <div id="shared-drawing" class="drawing"></div>
+    <h2 class="label sub">시각순 목록</h2>
+    <ol id="shared-steps" class="steps"></ol>
+    <div class="actions"><button id="shared-use" class="btn primary" type="button">내 부엌에서 이 상차림 쓰기</button></div>
+    <p class="hint">이 화면은 보낸 사람이 링크를 만든 시각의 상태입니다. 새 상태는 새 링크로 받아야 해요.</p>
+  </section>
+</div>
+</main>
+
+<footer class="foot">
+  <p>같이끝 · 가입·광고·서버 없음. 입력한 값은 이 브라우저에만 저장되고 서버로 가지 않아요. 요리 중 진행 상태는 끝나면 지웁니다.</p>
+  <p>AI 도구로 개발했고, 실행 중에는 AI를 쓰지 않는 순수 계산입니다. 설날 날짜: 우주항공청 2027년 월력요항.</p>
+</footer>
+
+<script src="core.js"></script>
+<script src="scenes.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
