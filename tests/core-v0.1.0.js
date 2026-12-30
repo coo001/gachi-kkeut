@@ -1,0 +1,13 @@
+(function(root){
+'use strict';
+function validate(items,burners){
+ if(!Number.isInteger(burners)||burners<1||burners>3)throw Error('화구는 1~3개로 선택해 주세요.');
+ if(!Array.isArray(items)||items.length<1||items.length>5)throw Error('메뉴는 1~5개까지 입력해 주세요.');
+ for(const x of items){if(typeof x.name!=='string'||!x.name.trim()||x.name.length>30)throw Error('메뉴 이름을 1~30자로 입력해 주세요.');for(const k of ['prep','heat','finish'])if(!Number.isInteger(x[k])||x[k]<1||x[k]>120)throw Error('시간은 1~120분 사이 정수로 입력해 주세요.');}
+}
+function permutations(a){if(a.length<=1)return [a];return a.flatMap((x,i)=>permutations(a.filter((_,j)=>i!==j)).map(p=>[x,...p]));}
+function fit(book,end,duration){let t=end-duration;while(true){const clash=book.filter(x=>t<x.end&&t+duration>x.start);if(!clash.length)return t;t=Math.min(...clash.map(x=>x.start))-duration;}}
+function plan(items,burners=2){validate(items,burners);let best=null;for(const order of permutations(items.map((_,i)=>i))){const hand=[],stoves=Array.from({length:burners},()=>[]),rows=[];for(const i of order){const x=items[i];const fs=fit(hand,0,x.finish);const f={menu:i,name:x.name,phase:'마무리',resource:'손',start:fs,end:fs+x.finish};hand.push(f);let b=0,hs=-Infinity;for(let j=0;j<burners;j++){const s=fit(stoves[j],fs,x.heat);if(s>hs){hs=s;b=j;}}const h={menu:i,name:x.name,phase:'가열',resource:'화구 '+(b+1),start:hs,end:hs+x.heat};stoves[b].push(h);const ps=fit(hand,hs,x.prep);const p={menu:i,name:x.name,phase:'준비',resource:'손',start:ps,end:ps+x.prep};hand.push(p);rows.push({i,...x,steps:[p,h,f],done:f.end,wait:-f.end,afterHeat:-h.end,gap:f.start-h.end});}const tasks=rows.flatMap(x=>x.steps),span=-Math.min(...tasks.map(x=>x.start));const maxWait=Math.max(...rows.map(x=>x.wait));const totalWait=rows.reduce((s,x)=>s+x.wait,0);const maxAfterHeat=Math.max(...rows.map(x=>x.afterHeat));const totalAfterHeat=rows.reduce((s,x)=>s+x.afterHeat,0);const score=[maxAfterHeat,totalAfterHeat,span,maxWait,totalWait];if(!best||score.some((x,i)=>x<best.score[i]&&score.slice(0,i).every((v,j)=>v===best.score[j]))){best={rows:rows.sort((a,b)=>a.i-b.i),tasks:tasks.sort((a,b)=>a.start-b.start||a.end-b.end),span,maxWait,totalWait,maxAfterHeat,totalAfterHeat,score,baseline:items.reduce((s,x)=>s+x.prep+x.heat+x.finish,0),candidates:1};}}best.candidates=permutations(items).length;return best;}
+function clock(min){const day=Math.floor(min/1440);const m=((min%1440)+1440)%1440;return (day<0?'전날 ':day>0?'다음날 ':'')+String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
+const api={plan,validate,clock};if(typeof module!=='undefined')module.exports=api;root.Kitchen=api;
+})(typeof window!=='undefined'?window:globalThis);
